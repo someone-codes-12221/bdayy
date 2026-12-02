@@ -225,7 +225,7 @@ function spawnConfetti(){conf=[];for(let i=0;i<(rm?40:160);i++)conf.push({x:Math
 function updateConf(){conf.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.08;if(p.y>H){p.y=-10;p.vy=1}})}
 function newGame(){time=90;got=0;si=0;conf=[];pt=[];ft=[];shots=[];recov=null;document.getElementById('ov').classList.remove('on');startStage(1);stageFade=30;music()}
 function fail(m){time=t0;startStage(st);say(m)}
-function hit(t){if(godMode)return;if(inv>0)return;catPersonality.damageFrames=54;catPersonality.idleName='';catPersonality.sitting=false;lives--;inv=90;if(!rm)shake=12;burst(cat.x+13,cat.y+10,'#ff4d4d',14);cat.vy=-6;beep(120,.2,.07);vib(60);const hm=pick(hurt[t]||hurt.g);if(lives<=0){vib([80,40,120]);fail(hm+' Out of lives!')}else say(hm)}
+function hit(t){if(godMode)return;if(inv>0)return;catPersonality.damageFrames=90;catPersonality.idleName='';catPersonality.sitting=false;lives--;inv=90;if(!rm)shake=12;burst(cat.x+13,cat.y+10,'#ff4d4d',14);cat.vy=-6;beep(120,.2,.07);vib(60);const hm=pick(hurt[t]||hurt.g);if(lives<=0){vib([80,40,120]);fail(hm+' Out of lives!')}else say(hm)}
 function ov(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
 
 function typewriter(container,charDelayMs,onDone){
@@ -573,6 +573,7 @@ function updateCatPersonality(){
     const d=dx*dx+dy*dy;
     if(d<nearestD){nearestD=d;nearestX=catX+dx}
    }
+   /* Charge/dash reactions consume the existing boss fields. This repository currently leaves them dormant; no second boss AI is added here. */
    if(boss&&boss.hp>0){
     const dx=boss.x+boss.w*.5-catX,dy=boss.y+boss.h*.5-catY,d=dx*dx+dy*dy;
     if(d<nearestD){nearestD=d;nearestX=catX+dx}
@@ -601,7 +602,7 @@ function updateCatPersonality(){
    cp.awareness+=(0-cp.awareness)*.12;cp.awarenessTarget=0;cp.bossDanger=0;
   }
 
-  const dangerBusy=cp.awareness>2.15||cp.bossDanger>0||cp.damageFrames>0||!cat.on;
+  const dangerBusy=cp.awareness>1.5||cp.bossDanger>0||cp.damageFrames>0||!cat.on;
   if(dangerBusy){cp.idleName='';cp.idleT=0;if(cp.awareness>2.4)cp.sitting=false}
   else if(!moving&&cp.petTimer===0){
    if(!cp.idleName&&cp.idleFrames>=cp.nextIdle)startCatIdle(chooseCatIdle());
@@ -611,7 +612,7 @@ function updateCatPersonality(){
      cp.lastIdle=cp.idleName;
      if(cp.idleName==='sit')cp.sitting=true;
      cp.idleName='';cp.idleT=0;
-     cp.nextIdle=210+Math.floor(Math.random()*330);
+     cp.nextIdle=cp.idleFrames+210+Math.floor(Math.random()*330);
     }
    }
   }
@@ -645,7 +646,8 @@ function drawCatFace(expression,look){
   R(15,5,3,1,kcol);R(22,5,3,1,kcol);R(18,9,3,1,kcol);
   R(13,8,2,1,'#ff9fbd');R(25,8,2,1,'#ff9fbd');
  }else if(expression==='sleepy'){
-  R(15,5,3,1,kcol);R(22,5,3,1,kcol);R(15,4,3,1,'#d9702a');R(22,4,3,1,'#d9702a');
+  if(catPersonality.petTimer>0&&catPersonality.petType===4){R(15,5,3,1,kcol);R(22,4,2,3,kcol)}
+  else{R(15,5,3,1,kcol);R(22,5,3,1,kcol);R(15,4,3,1,'#d9702a');R(22,4,3,1,'#d9702a')}
  }else if(expression==='curious'){
   R(15,4,2,3,kcol);R(22,5,2,2,kcol);R(19,9,2,1,kcol);
  }else{
@@ -661,7 +663,7 @@ function drawCat(x,y){
  const run=(cat.on&&Math.abs(cat.vx)>0.8)||S==='walk';
  const idle=(S==='play'&&cat.on&&!run)?Math.sin(F/16)*1.5:0;
  const runBob=run?Math.abs(Math.sin(F*0.8))*1.5:0;
- const reduced=rm?.38:1;
+ const reduced=rm ? 0.38 : 1;
  const actionP=cp.idleDuration?Math.min(1,cp.idleT/cp.idleDuration):0;
  const sitting=cp.sitting||(cp.idleName==='sit'&&actionP>.48);
  const tension=Math.min(1,cp.awareness/3);
@@ -672,17 +674,18 @@ function drawCat(x,y){
  if(cp.awareness>2.2)sq*=1+.025*reduced;
  let look=0,tilt=0;
  if(cp.idleName==='lookAround')look=Math.sin(actionP*Math.PI*2)*1.7*reduced;
- if(cp.idleName==='curious'){tilt=Math.sin(Math.min(1,actionP*2)*Math.PI)*.12*reduced;look=cp.npcLookDir*.8}
- if(cp.petTimer>0&&cp.petType===1){tilt+=Math.sin(Math.min(1,(1-cp.petTimer/80)*2)*Math.PI)*.11*reduced;look=cp.petDir}
+ if(cp.idleName==='curious'){tilt=Math.sin(Math.min(1,actionP*2)*Math.PI)*.12*reduced;look=cp.npcLookDir*fac*.8}
+ if(cp.petTimer>0&&cp.petType===1){tilt+=Math.sin(Math.min(1,(1-cp.petTimer/80)*2)*Math.PI)*.11*reduced;look=cp.petDir*fac}
  if(cp.awareness>.65){
   const glance=(Math.floor(F/78)%3===2)?0:1;
-  look=cp.lookDir*glance*Math.min(1.8,cp.awareness)*reduced;
-  if(cp.awareness>1.4)tilt+=cp.lookDir*.035*reduced;
+  look=cp.lookDir*fac*glance*Math.min(1.8,cp.awareness)*reduced;
+  if(cp.awareness>1.4)tilt+=cp.lookDir*fac*.035*reduced;
  }
- if(cp.bossDanger>0){tilt-=.045*reduced;look=cp.bossDir*1.6*reduced}
+ if(cp.bossDanger>0){tilt-=cp.bossDir*fac*.045*reduced;look=cp.bossDir*fac*1.6*reduced}
  if(cp.damageFrames>0){tilt-=.06*reduced}
  const tailAmp=(cp.awareness>2.2?.35:(cp.idleName==='tailSway'||cp.petTimer>0?3.3:1.8))*reduced;
- const tailWave=Math.sin(F/(cp.petTimer>0?4.5:9))*tailAmp;
+ const fastTail=cp.petTimer>0||cp.expression==='excited'||cp.expression==='happy';
+ const tailWave=Math.sin(F/(fastTail?4.5:9))*tailAmp;
  const headBob=(cp.petTimer>0&&(cp.petType===0||cp.petType===3)?Math.sin(F*.42)*1.1:0)*reduced;
  const pawUp=(cp.idleName==='groom'&&cp.idleT>14&&cp.idleT<66)||(cp.petTimer>0&&cp.petType===2&&cp.petTimer>12);
  X.save();
@@ -695,11 +698,12 @@ function drawCat(x,y){
  spr(CAT[cat.on?(run?(F>>2&1):0):2],0,idle,2);
  // Keep the original sprite and palette; these tiny overlays animate its existing features.
  const earTwitch=cp.idleName==='earTwitch'?Math.sin(cp.idleT*.8)*2*reduced:0;
+ const earAim=cp.awareness>.65?cp.lookDir*fac*Math.min(1.8,cp.awareness)*.45:0;
  if(cp.bossDanger>0||cp.awareness>2.4){
   R(13,-1,4,2,PAL.d);R(21,-1,4,2,PAL.d);
  }else{
-  R(14,-1+Math.max(0,earTwitch),3,2,PAL.d);
-  R(21,-1+Math.max(0,-earTwitch),3,2,PAL.d);
+  R(14+earAim,-1+Math.max(0,earTwitch),3,2,PAL.d);
+  R(21+earAim*.65,-1+Math.max(0,-earTwitch),3,2,PAL.d);
  }
  drawCatFace(cp.expression,look);
  if(pawUp){R(22,9,4,4,PAL.o);R(23,8,3,3,PAL.w);R(24,8,2,2,PAL.d)}
