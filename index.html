@@ -18,7 +18,7 @@ canvas{width:100%;display:block;image-rendering:pixelated;border:4px solid var(-
 html,body{overscroll-behavior:none}#wrap,#pad{touch-action:none}
 #rot{display:none;width:100%;max-width:800px;box-sizing:border-box;background:var(--btn);color:var(--btnfg);padding:10px;font-size:9px;line-height:1.6;text-align:center;border:3px solid var(--fg)}
 @media (orientation:portrait) and (max-width:700px){#rot{display:block}}
-@media (orientation:landscape) and (max-height:520px){html,body{height:100dvh;overflow:hidden}#wrap{max-width:min(900px,calc((100dvh - 12px)*1.7778));margin-top:4px}#pad{position:fixed;bottom:calc(6px + env(safe-area-inset-bottom,0px));left:calc(10px + env(safe-area-inset-left,0px));right:calc(10px + env(safe-area-inset-right,0px));width:auto;max-width:none;margin:0;gap:8px;pointer-events:none;z-index:20}#pad button{pointer-events:auto;flex:none;width:78px;height:52px;padding:0;font-size:16px;opacity:.7}#pad button#jb{width:130px;margin-left:auto}#mute{position:fixed;bottom:8px;left:calc(50% - 60px);margin:0;opacity:.7;z-index:20}}
+@media (orientation:landscape) and (max-height:520px){html,body{height:100dvh;overflow:hidden}#wrap{max-width:min(900px,calc((100dvh - 12px)*1.7778));margin-top:4px}#pad{position:fixed;bottom:calc(6px + env(safe-area-inset-bottom,0px));left:calc(10px + env(safe-area-inset-left,0px));right:calc(10px + env(safe-area-inset-right,0px));width:auto;max-width:none;margin:0;gap:8px;pointer-events:none;z-index:20}#pad button{pointer-events:auto;flex:none;width:78px;height:52px;padding:0;font-size:16px;opacity:.7}#pad button#jb{width:130px;margin-left:auto}#mute{position:fixed;bottom:8px;left:calc(50% - 60px);margin:0;opacity:.7;z-index:20}#mute{display:none}}
 #mute{flex:none;padding:8px 12px;font-size:10px;margin-bottom:12px}
 #ov{position:fixed;z-index:50;inset:0;background:rgba(255,240,246,.99);color:#4a2c6b;padding:calc(20px + env(safe-area-inset-top,0px)) 18px calc(20px + env(safe-area-inset-bottom,0px));box-sizing:border-box;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:manipulation;text-align:center;line-height:1.95;font-size:clamp(10px,2.3vw,13px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;opacity:0;pointer-events:none;transition:opacity 1.2s ease}
 #ov.on{opacity:1;pointer-events:auto}
@@ -51,24 +51,25 @@ html,body{overscroll-behavior:none}#wrap,#pad{touch-action:none}
 <div id="ov">
   <div class="letterPage on">
     <h1>🎂 HAPPY BIRTHDAY, JESIKA</h1>
-    <p class="lead">You did it. The gremlins are gone, the clocks are quiet, and the cake made it home in one piece.</p>
+    <p class="lead">The cake is safe, the gremlins are gone, and your birthday quest is complete.</p>
     <p class="secretLine" id="secretLine1">★ SECRETS FOUND: 0 / 1 ★</p>
   </div>
   <div class="letterPage">
-    <p>But the cake was never really the point.</p>
-    <p>The point was this: I wanted to make you something. Something silly, and small, and a little bit chaotic — because that's what you are to the people around you. A little bit of chaos, in the best possible way.</p>
+    <p>It all started with a random game of Scribbl.</p>
+    <p>Funny how a little online interaction can turn into a friendship you’re genuinely glad to have.</p>
   </div>
   <div class="letterPage">
-    <p>You make rooms warmer. You make ordinary days feel like something worth showing up for. You remember the small things about people, and you make them feel seen. That's rare. That's you.</p>
+    <p>We haven’t met in person, but I’m still glad we crossed paths.</p>
+    <p>Thanks for the conversations, the laughs, and all the random moments along the way.</p>
   </div>
   <div class="letterPage">
-    <p>So here's a whole game, built just for you. Every gremlin, every bad joke, every secret room — all of it was me saying: <em>I'm really glad you exist.</em></p>
-    <p>I hope this year is gentle with you. I hope it's full of cake and cats and the kind of laughter that makes your ribs hurt. I hope you get everything you've been quietly hoping for, and a few things you didn't even know to ask for.</p>
+    <p>I made this little game as a birthday surprise. It’s a small way to say I appreciate having you as an online friend.</p>
+    <p>Hope the year ahead brings you good people, fun experiences, and plenty of things to look forward to. Have a genuinely great birthday.</p>
   </div>
   <div class="letterPage">
-    <p>Happy birthday, Jesika. 🎂🐾</p>
-    <p class="sign">— with love, from someone who thinks the world is better with you in it.</p>
-    <p class="credits">MADE WITH ♥ FOR JESIKA</p>
+    <p>Happy birthday, Jesika. 🎂</p>
+    <p class="sign">— from your friend</p>
+    <p class="credits">A LITTLE BIRTHDAY GAME, MADE FOR YOU</p>
     <p class="secretLine" id="secretLine2">★ SECRETS FOUND: 0 / 1 ★</p>
     <button id="again">PLAY AGAIN</button>
   </div>
