@@ -499,7 +499,8 @@ function update(){
    }
   }else if(b.hp>0&&b.stun===0){
    if(b.attackState==='idle'){
-    b.x=Math.max(390,Math.min(560,b.x+Math.sin(F/95)*.22));
+    b.x+=Math.sign(480-b.x)*.38;
+    b.x=Math.max(8,Math.min(LW-b.w-8,b.x));
     if(shots.length===0){
      b.cooldown--;
      if(b.cooldown<=0)bossStartAttack(b);
