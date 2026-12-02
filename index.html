@@ -579,10 +579,10 @@ function updateCatPersonality(){
     if(d<nearestD){nearestD=d;nearestX=catX+dx}
     if(boss.wup>0||boss.pending>0){
      cp.bossDanger=Math.max(cp.bossDanger,38);
-     cp.bossDir=boss.dashDir||((catX<boss.x+boss.w*.5)?1:-1);
+     cp.bossDir=(boss.x+boss.w*.5<catX)?-1:1;
     }else if(boss.dash>0){
      cp.bossDanger=Math.max(cp.bossDanger,25);
-     cp.bossDir=boss.dashDir||1;
+     cp.bossDir=boss.dashDir||((boss.x+boss.w*.5<catX)?-1:1);
     }
    }
    let level=0;
