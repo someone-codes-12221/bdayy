@@ -984,9 +984,11 @@ function drawRoom(){
  R(0,G,W,H-G,'#4a2c6b');R(0,G,W,4,'#6b4f9a');
  R(44,44,552,130,'#4a2c6b');R(48,48,544,122,'#2a1838');
  Ts('HAPPY BIRTHDAY, JESIKA',W/2,82,13,'#ffd23f');
- T('you found the secret room.',W/2,110,8,'#ff9ec7');
- T('of course you did.',W/2,126,8,'#ff9ec7');
-  T('the cat has been waiting to tell you something.',W/2,152,7,'#8a78b8');
+ T('you found the secret room.',W/2,106,8,'#ff9ec7');
+ T('I was told to keep this room a secret.',W/2,128,7,'#fff');
+ T("I'm not very good at secrets.",W/2,142,7,'#fff');
+ T('Also... I ate one of the birthday decorations.',W/2,156,6,'#ffd23f');
+ T('I regret nothing.',W/2,169,7,'#ff9ec7');
  [[90,280],[150,280],[470,280],[530,280]].forEach(s=>sprP(CAT[0],s[0],s[1],2,PAL2));
  for(let i=0;i<4;i++)spr(GI,70+i*150,272,2);
  drawBigCake(W/2,G-4,5);
