@@ -56,8 +56,7 @@ html,body{overscroll-behavior:none}#wrap,#pad{touch-action:none}
     <p class="secretLine" id="secretLine1">★ SECRETS FOUND: 0 / 1 ★</p>
   </div>
   <div class="letterPage">
-    <p>It all started with a random game of Scribbl.</p>
-    <p>Funny how a little online interaction can turn into a friendship you’re genuinely glad to have.</p>
+    <p>It all started with a random game of Scribbl lol 😭</p>
   </div>
   <div class="letterPage">
     <p>We haven’t met in person, but I’m still glad we crossed paths.</p>
@@ -65,11 +64,8 @@ html,body{overscroll-behavior:none}#wrap,#pad{touch-action:none}
   </div>
   <div class="letterPage">
     <p>I made this little game as a birthday surprise. It’s a small way to say I appreciate having you as an online friend.</p>
-    <p>Hope the year ahead brings you good people, fun experiences, and plenty of things to look forward to. Have a genuinely great birthday.</p>
-  </div>
-  <div class="letterPage">
     <p>Happy birthday, Jesika. 🎂</p>
-    <p class="sign">— from your friend</p>
+    <p class="sign">— from your notificaSON</p>
     <p class="credits">A LITTLE BIRTHDAY GAME, MADE FOR YOU</p>
     <p class="secretLine" id="secretLine2">★ SECRETS FOUND: 0 / 1 ★</p>
     <button id="again">PLAY AGAIN</button>
@@ -990,12 +986,17 @@ function drawRoom(){
  Ts('HAPPY BIRTHDAY, JESIKA',W/2,82,13,'#ffd23f');
  T('you found the secret room.',W/2,110,8,'#ff9ec7');
  T('of course you did.',W/2,126,8,'#ff9ec7');
- T('"remember: [swap this for an inside joke]"',W/2,152,7,'#8a78b8');
+  T('the cat has been waiting to tell you something.',W/2,152,7,'#8a78b8');
  [[90,280],[150,280],[470,280],[530,280]].forEach(s=>sprP(CAT[0],s[0],s[1],2,PAL2));
  for(let i=0;i<4;i++)spr(GI,70+i*150,272,2);
  drawBigCake(W/2,G-4,5);
  cat.on=1;cat.vy=0;cat.vx=0;fac=1;inv=0;
  drawCat(230+Math.sin(F/40)*6,G-20);
+  // The cat's little secret message.
+  R(292,204,292,48,'#fff');R(292,204,292,3,'#ffd23f');
+  X.fillStyle='#fff';X.beginPath();X.moveTo(310,252);X.lineTo(322,252);X.lineTo(312,263);X.closePath();X.fill();
+  T('I was in charge of quality control.',438,224,8,'#4a2c6b');
+  T('The cake passed. Obviously.',438,239,8,'#4a2c6b');
  if(roomT>30&&(F>>5&1))Ts('PRESS JUMP TO LEAVE',W/2,340,9,'#ffd23f');
 }
 
