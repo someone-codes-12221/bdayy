@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>Save the Birthday Cake</title>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
@@ -19,7 +22,7 @@ html,body{overscroll-behavior:none}#wrap,#pad{touch-action:none}
 #rot{display:none;width:100%;max-width:800px;box-sizing:border-box;background:var(--btn);color:var(--btnfg);padding:10px;font-size:9px;line-height:1.6;text-align:center;border:3px solid var(--fg)}
 @media (orientation:portrait) and (max-width:700px){#rot{display:block}}
 @media (orientation:landscape){#mute{display:none!important}}
-@media (orientation:landscape) and (max-height:520px){html,body{height:100dvh;overflow:hidden}#wrap{max-width:min(900px,calc((100dvh - 12px)*1.7778));margin-top:4px}#pad{position:fixed;bottom:calc(6px + env(safe-area-inset-bottom,0px));left:calc(10px + env(safe-area-inset-left,0px));right:calc(10px + env(safe-area-inset-right,0px));width:auto;max-width:none;margin:0;gap:8px;pointer-events:none;z-index:20}#pad button{pointer-events:auto;flex:none;width:78px;height:42px;padding:0;font-size:15px;opacity:.7}#pad button#jb{width:130px;height:42px;margin-left:auto}#mute{position:fixed;bottom:8px;left:calc(50% - 60px);margin:0;opacity:.7;z-index:20}#mute{display:none}}
+@media (orientation:landscape) and (max-height:520px){html,body{height:100dvh;overflow:hidden}#wrap{max-width:min(900px,calc((100dvh - 82px)*1.7778));margin-top:4px}#pad{position:fixed;bottom:calc(6px + env(safe-area-inset-bottom,0px));left:calc(10px + env(safe-area-inset-left,0px));right:calc(10px + env(safe-area-inset-right,0px));width:auto;max-width:none;margin:0;gap:6px;pointer-events:none;z-index:20}#pad button{pointer-events:auto;flex:none;width:66px;height:32px;padding:0;font-size:13px;opacity:.78}#pad button#jb{width:110px;height:32px;margin-left:auto}#mute{position:fixed;bottom:8px;left:calc(50% - 60px);margin:0;opacity:.7;z-index:20}#mute{display:none}}
 #mute{flex:none;padding:8px 12px;font-size:10px;margin-bottom:12px}
 #ov{position:fixed;z-index:50;inset:0;background:rgba(255,240,246,.99);color:#4a2c6b;padding:calc(20px + env(safe-area-inset-top,0px)) 18px calc(20px + env(safe-area-inset-bottom,0px));box-sizing:border-box;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:manipulation;text-align:center;line-height:1.95;font-size:clamp(10px,2.3vw,13px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;opacity:0;pointer-events:none;transition:opacity 1.2s ease}
 #ov.on{opacity:1;pointer-events:auto}
@@ -986,19 +989,19 @@ function drawRoom(){
  Ts('HAPPY BIRTHDAY, JESIKA',W/2,82,13,'#ffd23f');
  T('you found the secret room.',W/2,106,8,'#ff9ec7');
  T("I expect you to be impressed. Don't ruin this for me.",W/2,137,7,'#fff');
- // Side cat's speech bubble: keep the secret dialogue beside the cake, not in the header.
- R(37,190,226,70,'#fff');R(37,190,226,4,'#ffd23f');R(37,256,226,4,'#d8b8ee');
- R(143,260,10,7,'#fff');R(148,265,5,5,'#fff');
- T('I was told to keep this room a secret.',150,207,5,'#4a2c6b');
- T("I'm not very good at secrets.",150,221,5,'#4a2c6b');
- T('Also... I ate one of the birthday decorations.',150,235,4,'#4a2c6b');
- T('I regret nothing.',150,249,5,'#e0489a');
+ // Put the cat's secret dialogue in a speech bubble directly above the left-side cat.
+ R(35,184,250,72,'#fff');R(35,184,250,4,'#ffd23f');R(35,252,250,4,'#d8b8ee');
+ R(160,256,10,8,'#fff');R(163,263,5,5,'#fff');
+ T('I was told to keep this room a secret.',160,202,5,'#4a2c6b');
+ T("I'm not very good at secrets.",160,218,5,'#4a2c6b');
+ T('Also... I ate one of the birthday decorations.',160,234,4,'#4a2c6b');
+ T('I regret nothing.',160,249,5,'#e0489a');
  [[90,280],[150,280],[470,280],[530,280]].forEach(s=>sprP(CAT[0],s[0],s[1],2,PAL2));
  for(let i=0;i<4;i++)spr(GI,70+i*150,272,2);
  drawBigCake(W/2,G-4,5);
  cat.on=1;cat.vy=0;cat.vx=0;fac=1;inv=0;
  drawCat(230+Math.sin(F/40)*6,G-20);
- if(roomT>30&&(F>>5&1))Ts('PRESS JUMP TO LEAVE',W/2,312,8,'#ffd23f');
+ if(roomT>30&&(F>>5&1))Ts('PRESS JUMP TO LEAVE',W/2,340,8,'#ffd23f');
 }
 
 function draw(){
