@@ -56,8 +56,7 @@ html,body{overscroll-behavior:none}#wrap,#pad{touch-action:none}
     <p class="secretLine" id="secretLine1">★ SECRETS FOUND: 0 / 1 ★</p>
   </div>
   <div class="letterPage">
-    <p>It all started with a random game of Scribbl.</p>
-    <p>Funny how a little online interaction can turn into a friendship you’re genuinely glad to have.</p>
+    <p>It all started with a random game of Scribbl lol 😭</p>
   </div>
   <div class="letterPage">
     <p>We haven’t met in person, but I’m still glad we crossed paths.</p>
@@ -65,11 +64,8 @@ html,body{overscroll-behavior:none}#wrap,#pad{touch-action:none}
   </div>
   <div class="letterPage">
     <p>I made this little game as a birthday surprise. It’s a small way to say I appreciate having you as an online friend.</p>
-    <p>Hope the year ahead brings you good people, fun experiences, and plenty of things to look forward to. Have a genuinely great birthday.</p>
-  </div>
-  <div class="letterPage">
     <p>Happy birthday, Jesika. 🎂</p>
-    <p class="sign">— from your friend</p>
+    <p class="sign">— from your notificaSON</p>
     <p class="credits">A LITTLE BIRTHDAY GAME, MADE FOR YOU</p>
     <p class="secretLine" id="secretLine2">★ SECRETS FOUND: 0 / 1 ★</p>
     <button id="again">PLAY AGAIN</button>
@@ -988,9 +984,11 @@ function drawRoom(){
  R(0,G,W,H-G,'#4a2c6b');R(0,G,W,4,'#6b4f9a');
  R(44,44,552,130,'#4a2c6b');R(48,48,544,122,'#2a1838');
  Ts('HAPPY BIRTHDAY, JESIKA',W/2,82,13,'#ffd23f');
- T('you found the secret room.',W/2,110,8,'#ff9ec7');
- T('of course you did.',W/2,126,8,'#ff9ec7');
- T('"remember: [swap this for an inside joke]"',W/2,152,7,'#8a78b8');
+ T('you found the secret room.',W/2,106,8,'#ff9ec7');
+ T('I was told to keep this room a secret.',W/2,128,7,'#fff');
+ T("I'm not very good at secrets.",W/2,142,7,'#fff');
+ T('Also... I ate one of the birthday decorations.',W/2,156,6,'#ffd23f');
+ T('I regret nothing.',W/2,169,7,'#ff9ec7');
  [[90,280],[150,280],[470,280],[530,280]].forEach(s=>sprP(CAT[0],s[0],s[1],2,PAL2));
  for(let i=0;i<4;i++)spr(GI,70+i*150,272,2);
  drawBigCake(W/2,G-4,5);
