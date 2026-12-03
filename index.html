@@ -994,11 +994,6 @@ function drawRoom(){
  drawBigCake(W/2,G-4,5);
  cat.on=1;cat.vy=0;cat.vx=0;fac=1;inv=0;
  drawCat(230+Math.sin(F/40)*6,G-20);
-  // The cat's little secret message.
-  R(292,204,292,48,'#fff');R(292,204,292,3,'#ffd23f');
-  X.fillStyle='#fff';X.beginPath();X.moveTo(310,252);X.lineTo(322,252);X.lineTo(312,263);X.closePath();X.fill();
-  T('I was in charge of quality control.',438,224,8,'#4a2c6b');
-  T('The cake passed. Obviously.',438,239,8,'#4a2c6b');
  if(roomT>30&&(F>>5&1))Ts('PRESS JUMP TO LEAVE',W/2,340,9,'#ffd23f');
 }
 
