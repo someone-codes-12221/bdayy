@@ -12,7 +12,7 @@
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:'Press Start 2P',monospace;display:flex;flex-direction:column;align-items:center;min-height:100vh;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 #wrap{position:relative;width:100%;max-width:min(800px,calc((100dvh - 120px)*1.7778));margin-top:8px}
-canvas{width:100%;display:block;image-rendering:pixelated;border:4px solid var(--fg);box-sizing:border-box;background:#000}
+canvas{width:100%;display:block;image-rendering:pixelated;outline:4px solid var(--fg);outline-offset:-4px;box-sizing:border-box;background:#000}
 #pad{display:flex;gap:10px;margin:12px;width:calc(100% - 24px);max-width:800px}
 #pad button,#ov button,#mute{font-family:inherit;font-size:14px;background:var(--btn);color:var(--btnfg);border:3px solid var(--fg);padding:16px 10px;flex:1;border-radius:6px;cursor:pointer}
 #pad button#jb{flex:2}
@@ -23,9 +23,15 @@ html,body{overscroll-behavior:none}#wrap,#pad{touch-action:none}
 @media (orientation:portrait) and (max-width:700px){#rot{display:block}}
 @media (orientation:landscape){#mute{display:none!important}}
 @media (orientation:landscape) and (max-height:700px){
- html,body{height:100dvh;min-height:0;overflow:hidden}
- #wrap{width:100%;height:calc(100dvh - 104px);max-width:none;margin:2px auto 0}
- canvas{width:100%;height:100%}
+ html,body{width:100%;height:100dvh;min-height:0;overflow:hidden}
+ #wrap{
+  position:fixed;top:0;bottom:0;
+  left:calc(12px + env(safe-area-inset-left,0px) + 64px + 14px + 64px + 14px);
+  right:calc(12px + env(safe-area-inset-right,0px) + 84px + 14px);
+  width:auto;height:auto;max-width:none;margin:0;
+  display:flex;align-items:stretch;justify-content:stretch;
+ }
+ #wrap canvas{display:block;flex:0 0 100%;width:100%;height:100%;border:0;outline:4px solid var(--fg);outline-offset:-4px}
  #pad{position:fixed;bottom:calc(8px + env(safe-area-inset-bottom,0px));left:calc(12px + env(safe-area-inset-left,0px));right:calc(12px + env(safe-area-inset-right,0px));width:auto;max-width:none;margin:0;gap:14px;justify-content:flex-start;align-items:center;pointer-events:none;z-index:20}
  #pad button{pointer-events:auto;flex:0 0 64px!important;width:64px;height:50px;min-width:64px;max-width:64px;box-sizing:border-box;padding:0;font-size:15px;opacity:.78;border-width:2px;border-radius:9px;touch-action:none}
  #pad button#jb{flex:0 0 84px!important;width:84px;height:84px;min-width:84px;max-width:84px;min-height:84px;max-height:84px;box-sizing:border-box;margin-left:auto;aspect-ratio:1/1;font-size:15px;touch-action:none}
@@ -57,9 +63,12 @@ html,body{overscroll-behavior:none}#wrap,#pad{touch-action:none}
 #conRow{display:flex;gap:8px;align-items:center}
 #conP{color:#7fff9f;font-size:13px;font-weight:bold}
 #conIn{flex:1;background:#000;color:#7fff9f;border:1px solid #7fff9f;font-family:inherit;font-size:13px;padding:7px 9px;outline:none;box-sizing:border-box;border-radius:2px}
+#fsBtn{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));z-index:60;width:44px;height:44px;padding:0;display:grid;place-items:center;background:var(--btn);color:var(--btnfg);border:2px solid var(--fg);border-radius:8px;font:26px/1 Arial,sans-serif;cursor:pointer;touch-action:manipulation;opacity:.88}
+#fsBtn:active{transform:scale(.94)}
 </style></head><body>
 <div id="rot" onclick="this.remove()">📱↻ Best played in LANDSCAPE! Rotate your phone for a bigger view. (tap to hide)</div>
 <div id="wrap"><canvas id="g" width="640" height="360"></canvas></div>
+<button id="fsBtn" type="button" aria-label="Enter fullscreen" title="Enter fullscreen">⛶</button>
 <div id="ov">
   <div class="letterPage on">
     <h1>🎂 HAPPY BIRTHDAY, JESIKA</h1>
@@ -1179,30 +1188,49 @@ conIn.onkeydown=e=>{e.stopPropagation();if(e.code==='Enter'){cmd(conIn.value);co
 function resizeGame(){
  const old=mapScale;
  const landscape=matchMedia('(orientation:landscape) and (max-height:700px)').matches;
- const availH=Math.max(360,(window.innerHeight||640)-104);
- const ratio=landscape?(window.innerWidth||900)/availH:640/360;
- const nextW=landscape?Math.max(640,Math.min(1280,Math.round((360*ratio)/8)*8)):640;
- if(nextW===W)return;
- W=nextW;cv.width=W;cv.height=H;
- document.documentElement.style.setProperty('--game-ratio',(W/H).toFixed(4));
- const next=W/640,scale=next/old;
- if(old!==1||S==='play'||S==='fin'||S==='clear'||S==='clearout'){
-  const sx=o=>{if(o&&Number.isFinite(o.x))o.x*=scale};
-  const arr=(a)=>{if(a)for(const o of a)sx(o)};
-  const fields=(a,keys)=>{if(a)for(const o of a)for(const key of keys)if(o&&Number.isFinite(o[key]))o[key]*=scale};
-  LW*=scale;cx*=scale;cat.x*=scale;cat.vx*=scale;
-  arr(P);arr(GF);arr(FS);arr(SC);arr(NPCS);arr(ft);
-  fields(E,['x','x0','x1','hv']);fields(shots,['x','vx']);fields(pt,['x','vx']);fields(conf,['x','vx']);fields(catHeartParticles,['x','vx']);
-  if(goal)sx(goal);
-  if(boss){['x','targetX','dashStopX','slamTargetX'].forEach(k=>{if(Number.isFinite(boss[k]))boss[k]*=scale})}
-  if(recov)sx(recov);
-  hearts.forEach((h,i)=>{h.x=(i+.5)*W/hearts.length});
+ let nextW=640;
+ if(landscape){
+  const area=document.getElementById('wrap').getBoundingClientRect();
+  if(area.width>0&&area.height>0)nextW=Math.max(240,Math.round((area.width/area.height)*H));
  }
- mapScale=next;
+ if(nextW!==W){
+  W=nextW;cv.width=W;cv.height=H;
+  const next=W/640,scale=next/old;
+  if(old!==1||S==='play'||S==='fin'||S==='clear'||S==='clearout'){
+   const sx=o=>{if(o&&Number.isFinite(o.x))o.x*=scale};
+   const arr=(a)=>{if(a)for(const o of a)sx(o)};
+   const fields=(a,keys)=>{if(a)for(const o of a)for(const key of keys)if(o&&Number.isFinite(o[key]))o[key]*=scale};
+   LW*=scale;cx*=scale;cat.x*=scale;cat.vx*=scale;
+   arr(P);arr(GF);arr(FS);arr(SC);arr(NPCS);arr(ft);
+   fields(E,['x','x0','x1','hv']);fields(shots,['x','vx']);fields(pt,['x','vx']);fields(conf,['x','vx']);fields(catHeartParticles,['x','vx']);
+   if(goal)sx(goal);
+   if(boss){['x','targetX','dashStopX','slamTargetX'].forEach(k=>{if(Number.isFinite(boss[k]))boss[k]*=scale})}
+   if(recov)sx(recov);
+   hearts.forEach((h,i)=>{h.x=(i+.5)*W/hearts.length});
+  }
+  mapScale=next;
+ }
 }
 window.addEventListener('resize',resizeGame,{passive:true});
 window.addEventListener('orientationchange',()=>setTimeout(resizeGame,120),{passive:true});
+document.addEventListener('fullscreenchange',()=>setTimeout(resizeGame,100));
 resizeGame();
+const fsBtn=document.getElementById('fsBtn');
+function syncFullscreenButton(){
+ const active=!!document.fullscreenElement;
+ fsBtn.textContent=active?'×':'⛶';
+ fsBtn.setAttribute('aria-label',active?'Exit fullscreen':'Enter fullscreen');
+ fsBtn.title=active?'Exit fullscreen':'Enter fullscreen';
+}
+fsBtn.addEventListener('click',async()=>{
+ try{
+  if(document.fullscreenElement)await document.exitFullscreen();
+  else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();
+  else{say('Fullscreen is not supported in this browser.')}
+ }catch(err){say('Fullscreen could not be opened here.')}
+});
+document.addEventListener('fullscreenchange',syncFullscreenButton);
+syncFullscreenButton();
 let acc=0,last=performance.now();
 function loop(now){acc+=Math.min(now-last,100);last=now;if(conOpen){acc=0}else{while(acc>=1000/60){update();acc-=1000/60}}draw();requestAnimationFrame(loop)}
 function go(){if(S=='title'){if(introSeen)newGame();else{S='intro';introI=0;introT=0;beep(660,.15)}}}
