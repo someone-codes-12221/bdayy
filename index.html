@@ -135,7 +135,12 @@ function vib(p){try{if(navigator.vibrate)navigator.vibrate(p)}catch(e){}}
 const MUSIC_VOL=0.45;
 const AUDIO_FILES={stage1:'stage 1.wav',stage2:'stage 2.wav',boss:'boss fight.wav',secret:'secret room.wav',finale:'music.mp3'};
 const SFX_FILES={gremlinKill:'miau.mp3',damage:'ouch.mp3',death:'death.mp3'};
-const SFX_VOLUME={gremlinKill:.88,damage:.1,death:.88};
+const SFX_VOLUME={gremlinKill:.88,damage:.35,death:.88};
+const nativeSfxPools={};
+const pendingNativeSfx=[];
+for(const key of Object.keys(SFX_FILES)){
+ nativeSfxPools[key]=Array.from({length:3},()=>{const audio=new Audio(encodeURI(SFX_FILES[key]));audio.preload='auto';audio.volume=SFX_VOLUME[key];audio.muted=muted;audio.dataset.sfxUnlocked='0';return audio});
+}
 let masterGain=null,activeMusic=null,currentMusicKey=null,requestedMusicKey=null,musicRequestId=0,pendingMusic=null,resumePending=false;
 const sfxBuffers={},sfxLoads={},sfxFailed={},musicBuffers={},musicLoads={},pendingSfx=[],fallbackMusicEls={};
 let fallbackMusic=null;
@@ -167,9 +172,35 @@ function loadMusicBuffer(key){
  return musicLoads[key];
 }
 function playFallbackSfx(key){
+ if(muted)return false;
+ const pool=nativeSfxPools[key]||[];
+ const audio=pool.find(voice=>voice.dataset.sfxUnlocked==='1'&&(voice.paused||voice.ended));
+ if(!audio){if(!pendingNativeSfx.includes(key)&&pendingNativeSfx.length<24)pendingNativeSfx.push(key);return false}
+ try{
+  audio.volume=SFX_VOLUME[key]??.88;audio.muted=false;
+  try{audio.currentTime=0}catch(e){}
+  const p=audio.play();
+  if(p&&p.catch)p.catch(error=>{audio.dataset.sfxUnlocked='0';console.warn('Native SFX playback failed:',key,error)});
+  return true;
+ }catch(error){audio.dataset.sfxUnlocked='0';console.warn('Native SFX playback failed:',key,error);return false}
+}
+function unlockNativeSfxFromGesture(){
  if(muted)return;
- try{const audio=new Audio(encodeURI(SFX_FILES[key]));audio.preload='auto';audio.volume=SFX_VOLUME[key]??.88;audio.muted=muted;const p=audio.play();if(p&&p.catch)p.catch(e=>console.warn('Fallback SFX failed:',key,e))}
- catch(e){console.warn('Fallback SFX failed:',key,e)}
+ for(const key of Object.keys(nativeSfxPools)){
+  for(const audio of nativeSfxPools[key]){
+   if(audio.dataset.sfxUnlocked==='1')continue;
+   audio.muted=true;audio.volume=0;
+   try{
+    const p=audio.play();
+    if(p&&p.then)p.then(()=>{
+     audio.pause();try{audio.currentTime=0}catch(e){}
+     audio.volume=SFX_VOLUME[key]??.88;audio.muted=muted;audio.dataset.sfxUnlocked='1';
+     flushPendingSfx();
+    }).catch(error=>console.warn('SFX unlock pending:',key,error));
+    else{audio.pause();audio.volume=SFX_VOLUME[key]??.88;audio.muted=muted;audio.dataset.sfxUnlocked='1'}
+   }catch(error){console.warn('SFX unlock failed:',key,error)}
+  }
+ }
 }
 function playSfxBuffer(key){
  const ctx=ensureAudioContext(),buffer=sfxBuffers[key];
@@ -183,19 +214,27 @@ function playSfxBuffer(key){
  }catch(error){console.warn('SFX playback failed:',key,error);return false}
 }
 function flushPendingSfx(){
- const ctx=ensureAudioContext();if(!ctx||ctx.state!=='running'||!pendingSfx.length)return;
+ if(muted)return;
+ const ctx=ensureAudioContext();
  const queue=pendingSfx.splice(0);
- for(const key of queue){if(muted)continue;if(sfxBuffers[key])playSfxBuffer(key);else if(sfxFailed[key])playFallbackSfx(key);else pendingSfx.push(key)}
+ for(const key of queue){
+  if(sfxBuffers[key]&&ctx&&ctx.state==='running'){if(!playSfxBuffer(key))playFallbackSfx(key)}
+  else if(sfxFailed[key])playFallbackSfx(key);
+  else if(pendingSfx.length<24)pendingSfx.push(key);
+ }
+ const nativeQueue=pendingNativeSfx.splice(0);
+ for(const key of nativeQueue)playFallbackSfx(key);
 }
 function playSfx(key){
  if(muted||!SFX_FILES[key])return;
  const ctx=ensureAudioContext();
- if(!ctx){playFallbackSfx(key);return}
- if(ctx.state!=='running'||!sfxBuffers[key]){
-  if(pendingSfx.length<24)pendingSfx.push(key);
-  loadSfxBuffer(key);return;
+ if(sfxFailed[key]){playFallbackSfx(key);return}
+ if(ctx&&ctx.state==='running'&&sfxBuffers[key]){
+  if(!playSfxBuffer(key))playFallbackSfx(key);
+  return;
  }
- playSfxBuffer(key);
+ if(!pendingSfx.includes(key)&&pendingSfx.length<24)pendingSfx.push(key);
+ loadSfxBuffer(key);
 }
 function fadeMusicElement(audio,target,duration,onDone){
  const key=audio.dataset.musicKey||'music';
@@ -233,9 +272,12 @@ function applyMute(){
  const ctx=ensureAudioContext();if(masterGain&&ctx){const now=ctx.currentTime;masterGain.gain.cancelScheduledValues(now);masterGain.gain.setTargetAtTime(muted?0:1,now,.015)}
  for(const key in fallbackMusicEls)fallbackMusicEls[key].muted=muted;
  for(const key in musicAudioEls)musicAudioEls[key].muted=muted;
+ for(const key in nativeSfxPools)nativeSfxPools[key].forEach(audio=>{audio.muted=muted;if(muted)audio.pause()});
  if(!muted){flushPendingSfx();startRequestedMusic()}
 }
 function unlockAudioFromGesture(){
+ // Unlock every native SFX voice directly inside the trusted touch/click gesture.
+ unlockNativeSfxFromGesture();
  const ctx=ensureAudioContext();
  // Resume Web Audio immediately inside the trusted user gesture, before starting native music.
  if(ctx&&ctx.state!=='running'&&!resumePending){
