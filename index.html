@@ -181,13 +181,42 @@ function stopMusic(){
 function applyMute(){
  for(const key in audioEls){audioEls[key].muted=muted}
 }
-function retryMusicIfPaused(){
- if(!muted&&currentMusicKey&&audioEls[currentMusicKey]&&audioEls[currentMusicKey].paused){
-  audioEls[currentMusicKey].play().catch(()=>{});
+let mediaPlaybackUnlocked=false,mediaUnlockPending=false;
+function unlockMusicFromGesture(){
+ if(mediaPlaybackUnlocked||mediaUnlockPending)return;
+ const el=audioEls.finale;
+ if(!el)return;
+ mediaUnlockPending=true;
+ const wasMuted=el.muted,wasVolume=el.volume;
+ el.muted=true;el.volume=0;
+ let attempt;
+ try{attempt=el.play()}catch(e){mediaUnlockPending=false;el.muted=muted;el.volume=wasVolume;return}
+ if(attempt&&attempt.then){
+  attempt.then(()=>{
+   mediaPlaybackUnlocked=true;
+   if(currentMusicKey!=='finale'){el.pause();try{el.currentTime=0}catch(e){}}
+   el.muted=muted;
+   el.volume=currentMusicKey==='finale'?MUSIC_VOL:0;
+   mediaUnlockPending=false;
+   if(currentMusicKey==='finale'&&el.paused)retryMusicIfPaused();
+  }).catch(()=>{
+   el.muted=muted;el.volume=wasVolume;mediaUnlockPending=false;
+  });
+ }else{
+  mediaPlaybackUnlocked=true;el.pause();el.muted=muted;el.volume=wasVolume;mediaUnlockPending=false;
  }
 }
-document.addEventListener('click',retryMusicIfPaused);
-document.addEventListener('keydown',retryMusicIfPaused);
+function retryMusicIfPaused(){
+ if(!muted&&currentMusicKey&&audioEls[currentMusicKey]&&audioEls[currentMusicKey].paused){
+  const el=audioEls[currentMusicKey];
+  el.muted=false;
+  el.play().then(()=>{fadeTo(el,MUSIC_VOL,350)}).catch(()=>{});
+ }
+}
+document.addEventListener('pointerdown',()=>{unlockMusicFromGesture();retryMusicIfPaused()},{capture:true,passive:true});
+document.addEventListener('touchstart',()=>{unlockMusicFromGesture();retryMusicIfPaused()},{capture:true,passive:true});
+document.addEventListener('click',()=>{unlockMusicFromGesture();retryMusicIfPaused()},{capture:true});
+document.addEventListener('keydown',()=>{unlockMusicFromGesture();retryMusicIfPaused()},{capture:true});
 /* ===== END MUSIC SYSTEM ===== */
 
 const L=[
