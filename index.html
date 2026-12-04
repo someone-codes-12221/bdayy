@@ -272,6 +272,7 @@ function applyMute(){
  const ctx=ensureAudioContext();if(masterGain&&ctx){const now=ctx.currentTime;masterGain.gain.cancelScheduledValues(now);masterGain.gain.setTargetAtTime(muted?0:1,now,.015)}
  for(const key in fallbackMusicEls)fallbackMusicEls[key].muted=muted;
  for(const key in musicAudioEls)musicAudioEls[key].muted=muted;
+ for(const key in nativeSfxPools)nativeSfxPools[key].forEach(audio=>{audio.muted=muted;if(muted)audio.pause()});
  if(!muted){flushPendingSfx();startRequestedMusic()}
 }
 function unlockAudioFromGesture(){
