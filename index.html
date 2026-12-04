@@ -1000,27 +1000,31 @@ function drawFinale(){
  }
 }
 function drawRoom(){
- const g=X.createLinearGradient(0,0,0,H);g.addColorStop(0,'#3a2050');g.addColorStop(1,'#1a0f26');X.fillStyle=g;X.fillRect(0,0,W,H);
- R(0,G,W,H-G,'#4a2c6b');R(0,G,W,4,'#6b4f9a');
- R(44,44,552,130,'#4a2c6b');R(48,48,544,122,'#2a1838');
- Ts('HAPPY BIRTHDAY, JESIKA',W/2,82,13,'#ffd23f');
- T('you found the secret room.',W/2,106,8,'#ff9ec7');
- T('I made the music btw 🥰',W/2,137,7,'#fff');
- // Put the cat's secret dialogue in a speech bubble directly above the left-side cat.
- R(35,184,250,72,'#fff');R(35,184,250,4,'#ffd23f');R(35,252,250,4,'#d8b8ee');
- R(160,256,10,8,'#fff');R(163,263,5,5,'#fff');
- T('I was told to keep this room a secret.',160,202,5,'#4a2c6b');
- T("I'm not very good at secrets.",160,218,5,'#4a2c6b');
- T('Also... I ate one of the birthday decorations.',160,234,4,'#4a2c6b');
- T('I regret nothing.',160,249,5,'#e0489a');
- [[90,280],[150,280],[470,280],[530,280]].forEach(s=>sprP(CAT[0],s[0],s[1],2,PAL2));
- for(let i=0;i<4;i++)spr(GI,70+i*150,272,2);
- drawBigCake(W/2,G-4,5);
- cat.on=1;cat.vy=0;cat.vx=0;fac=1;inv=0;
- drawCat(230+Math.sin(F/40)*6,G-20);
- if(roomT>30&&(F>>5&1))Ts('PRESS JUMP TO LEAVE',W/2,340,8,'#ffd23f');
+  const g=X.createLinearGradient(0,0,0,H);g.addColorStop(0,'#3a2050');g.addColorStop(1,'#1a0f26');X.fillStyle=g;X.fillRect(0,0,W,H);
+  R(0,G,W,H-G,'#4a2c6b');R(0,G,W,4,'#6b4f9a');
+  // Responsive panel: equal margins keep the birthday header centered on every viewport.
+  const panelW=Math.min(552,W-24),panelX=(W-panelW)/2;
+  R(panelX,44,panelW,130,'#4a2c6b');R(panelX+4,48,panelW-8,122,'#2a1838');
+  const fit=(text,maxWidth,base)=>{X.font=base+'px "Press Start 2P",monospace';return Math.min(base,Math.max(5,base*maxWidth/Math.max(1,X.measureText(text).width)))};
+  Ts('HAPPY BIRTHDAY, JESIKA',W/2,82,fit('HAPPY BIRTHDAY, JESIKA',panelW-24,13),'#ffd23f');
+  T('you found the secret room.',W/2,106,fit('you found the secret room.',panelW-28,8),'#ff9ec7');
+  T('I made the music btw 🥰',W/2,137,fit('I made the music btw 🥰',panelW-28,7),'#fff');
+  // Dialogue remains over a side cat, with its speech-bubble tail pointing to it.
+  const bubbleW=Math.min(250,W-28),bubbleX=Math.max(8,Math.min(W-bubbleW-8,W*.28-bubbleW/2)),bubbleCX=bubbleX+bubbleW/2;
+  R(bubbleX,184,bubbleW,72,'#fff');R(bubbleX,184,bubbleW,4,'#ffd23f');R(bubbleX,252,bubbleW,4,'#d8b8ee');
+  const tailX=Math.max(bubbleX+14,Math.min(bubbleX+bubbleW-20,W*.28));
+  R(tailX,256,10,8,'#fff');R(tailX+3,263,5,5,'#fff');
+  T('I was told to keep this room a secret.',bubbleCX,202,Math.min(5,(bubbleW-16)/160),'#4a2c6b');
+  T("I'm not very good at secrets.",bubbleCX,218,Math.min(5,(bubbleW-16)/132),'#4a2c6b');
+  T('Also... I ate one of the birthday decorations.',bubbleCX,234,Math.min(4,(bubbleW-16)/150),'#4a2c6b');
+  T('I regret nothing.',bubbleCX,249,Math.min(5,(bubbleW-16)/92),'#e0489a');
+  [W*.16,W*.28,W*.72,W*.84].forEach(x=>sprP(CAT[0],x-12,280,2,PAL2));
+  [W*.12,W*.38,W*.62,W*.88].forEach(x=>spr(GI,x-8,272,2));
+  drawBigCake(W/2,G-4,5);
+  cat.on=1;cat.vy=0;cat.vx=0;fac=1;inv=0;
+  drawCat(W/2-13+Math.sin(F/40)*6,G-20);
+  if(roomT>30&&(F>>5&1))Ts('PRESS JUMP TO LEAVE',W/2,340,8,'#ffd23f');
 }
-
 function draw(){
  if(S=='intro'||S=='introout'){drawIntro();return}
  if(S=='walk'||S=='celebrate'||S=='letter'){drawFinale();return}
@@ -1143,7 +1147,26 @@ function draw(){
   Ts('GIFTS '+got,10,56,9,'#fff','left');
  }
  if(bn>0&&S=='play'){const sl=Math.min(bn,20,110-bn>20?20:110-bn);R(0,120,W,70,'rgba(25,12,45,.7)');Ts(st==3?'BOSS TIME!':'LEVEL '+st,W/2-(20-sl)*8,152,22,'#ffd23f');T(['','LIVING ROOM RUMBLE','GREMLIN KITCHEN','THE CAKE THIEF'][st],W/2+(20-sl)*8,178,10,'#fff')}
- if(mt>0&&S!='title'){R(0,H-34,W,34,'rgba(25,12,45,.7)');T(msg,W/2,H-12,Math.min(10,640/msg.length*1.15),'#fff')}
+ if(mt>0&&S!='title'){
+  R(0,H-46,W,46,'rgba(25,12,45,.82)');
+  const size=7,maxWidth=W-24,lineHeight=12,maxLines=2;
+  X.font=size+'px "Press Start 2P",monospace';
+  const words=String(msg).split(/\s+/),lines=[];let line='';
+  for(const word of words){
+   const test=line?line+' '+word:word;
+   if(X.measureText(test).width<=maxWidth||!line){line=test}
+   else{lines.push(line);line=word;if(lines.length===maxLines-1)break}
+  }
+  if(line&&lines.length<maxLines)lines.push(line);
+  const consumed=lines.join(' ').split(/\s+/).length;
+  if(consumed<words.length){
+   let last=lines[lines.length-1]||'';
+   while(last&&X.measureText(last+'…').width>maxWidth)last=last.slice(0,-1);
+   lines[lines.length-1]=last+'…';
+  }
+  const startY=lines.length===1?H-17:H-29;
+  lines.forEach((part,i)=>T(part,W/2,startY+i*lineHeight,size,'#fff'));
+ }
  if(S=='clear'){let a=clearT<8?clearT/8:1;R(0,0,W,H,`rgba(255,255,255,${a})`);if(clearT>=8&&clearT<38){const tp=Math.min(1,(clearT-8)/8);const sc=0.7+tp*0.3;X.save();X.translate(W/2,155);X.scale(sc,sc);Ts('LEVEL CLEAR!',0,0,20,clearT%8<4?'#ffd23f':'#e0489a');X.restore();T('★ ★ ★',W/2,192,12,'#4a2c6b')}}
  if(S=='clearout'){const a=Math.max(0,1-(clearT-38)/10);R(0,0,W,H,`rgba(255,255,255,${a})`)}
  if(stageFade>0&&S=='play'){R(0,0,W,H,`rgba(0,0,0,${Math.min(1,stageFade/30)})`)}
