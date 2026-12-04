@@ -163,19 +163,16 @@ for(const key in SFX_FILES){
  sfxEls[key]=a;
 }
 let sfxUnlocked=false,sfxUnlockPending=false;
-function stopSfx(key){
- const el=sfxEls[key];
- if(!el)return;
- try{el.pause();el.currentTime=0}catch(e){}
-}
 function playSfx(key){
  if(muted)return;
  const el=sfxEls[key];
  if(!el)return;
- // A successful gremlin stomp takes priority over the lingering damage sound.
- if(key==='gremlinKill')stopSfx('damage');
+ // Never restart an effect that is already playing; let the current clip finish.
+ if(!el.paused)return;
  try{
-  el.pause();el.currentTime=0;el.muted=false;el.volume=SFX_VOLUME[key]??.88;
+  el.currentTime=0;
+  el.muted=false;
+  el.volume=SFX_VOLUME[key]??.88;
   const attempt=el.play();
   if(attempt&&attempt.catch)attempt.catch(()=>{});
  }catch(e){}
