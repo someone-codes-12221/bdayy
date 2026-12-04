@@ -136,32 +136,6 @@ const MUSIC_VOL=0.45;
 const AUDIO_FILES={stage1:'stage 1.wav',stage2:'stage 2.wav',boss:'boss fight.wav',secret:'secret room.wav',finale:'music.mp3'};
 const SFX_FILES={gremlinKill:'miau.mp3',damage:'ouch.mp3',death:'death.mp3'};
 const SFX_VOLUME={gremlinKill:.88,damage:.1,death:.88};
-const gremlinKillAudioPool=[];
-function createGremlinKillAudio(){
- const audio=new Audio(encodeURI(SFX_FILES.gremlinKill));
- audio.preload='auto';audio.volume=SFX_VOLUME.gremlinKill;audio.muted=muted;
- return audio;
-}
-function playGremlinKillAudio(){
- if(muted)return;
- let audio=gremlinKillAudioPool.find(voice=>voice.paused||voice.ended);
- if(!audio){audio=createGremlinKillAudio();gremlinKillAudioPool.push(audio)}
- audio.volume=SFX_VOLUME.gremlinKill;audio.muted=false;
- try{audio.currentTime=0}catch(e){}
- try{const playback=audio.play();if(playback&&playback.catch)playback.catch(error=>console.warn('Gremlin miau playback failed:',error))}
- catch(error){console.warn('Gremlin miau playback failed:',error)}
-}
-// Two preloaded voices allow quick consecutive stomps without restarting a sound already playing.
-gremlinKillAudioPool.push(createGremlinKillAudio(),createGremlinKillAudio());
-const deathAudio=new Audio(encodeURI(SFX_FILES.death));
-deathAudio.preload='auto';deathAudio.volume=SFX_VOLUME.death;deathAudio.muted=muted;
-function playDeathAudio(){
- if(muted)return;
- deathAudio.volume=SFX_VOLUME.death;deathAudio.muted=false;
- try{deathAudio.currentTime=0}catch(e){}
- try{const playback=deathAudio.play();if(playback&&playback.catch)playback.catch(error=>console.warn('Death sound playback failed:',error))}
- catch(error){console.warn('Death sound playback failed:',error)}
-}
 let masterGain=null,activeMusic=null,currentMusicKey=null,requestedMusicKey=null,musicRequestId=0,pendingMusic=null,resumePending=false;
 const sfxBuffers={},sfxLoads={},sfxFailed={},musicBuffers={},musicLoads={},pendingSfx=[],fallbackMusicEls={};
 let fallbackMusic=null;
@@ -215,8 +189,6 @@ function flushPendingSfx(){
 }
 function playSfx(key){
  if(muted||!SFX_FILES[key])return;
- if(key==='gremlinKill'){playGremlinKillAudio();return;}
- if(key==='death'){playDeathAudio();return;}
  const ctx=ensureAudioContext();
  if(!ctx){playFallbackSfx(key);return}
  if(ctx.state!=='running'||!sfxBuffers[key]){
@@ -261,8 +233,6 @@ function applyMute(){
  const ctx=ensureAudioContext();if(masterGain&&ctx){const now=ctx.currentTime;masterGain.gain.cancelScheduledValues(now);masterGain.gain.setTargetAtTime(muted?0:1,now,.015)}
  for(const key in fallbackMusicEls)fallbackMusicEls[key].muted=muted;
  for(const key in musicAudioEls)musicAudioEls[key].muted=muted;
- gremlinKillAudioPool.forEach(audio=>{audio.muted=muted});
- deathAudio.muted=muted;
  if(!muted){flushPendingSfx();startRequestedMusic()}
 }
 function unlockAudioFromGesture(){
@@ -280,7 +250,7 @@ document.addEventListener('touchstart',unlockAudioFromGesture,{capture:true,pass
 document.addEventListener('click',unlockAudioFromGesture,{capture:true});
 document.addEventListener('keydown',unlockAudioFromGesture,{capture:true});
 const initialAudioContext=ensureAudioContext();
-if(initialAudioContext)Object.keys(SFX_FILES).filter(key=>key!=='gremlinKill'&&key!=='death').forEach(loadSfxBuffer);
+if(initialAudioContext)Object.keys(SFX_FILES).forEach(loadSfxBuffer);
 /* ===== END UNIFIED WEB AUDIO ENGINE ===== */
 
 const L=[
