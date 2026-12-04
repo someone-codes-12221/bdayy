@@ -134,14 +134,14 @@ const AUDIO_FILES={
  stage2:encodeURI('stage 2.wav'),
  boss:encodeURI('boss fight.wav'),
  secret:encodeURI('secret room.wav'),
- finale:null
+ finale:encodeURI('music.mp3')
 };
 const audioEls={};
 for(const key in AUDIO_FILES){
  const url=AUDIO_FILES[key];
  if(!url)continue;
  const a=new Audio(url);
- a.loop=true;a.preload='auto';a.volume=0;a.muted=muted;
+ a.loop=key!=='finale';a.preload='auto';a.volume=0;a.muted=muted;
  audioEls[key]=a;
 }
 let currentMusicKey=null;
@@ -317,7 +317,7 @@ function bossTakeDamage(b){
   vib([100,50,150]);
   say('K.O.! Cake secured!');
   recov={x:b.x+6,y:b.y-30,t:0,phase:0};
-  playMusic('finale');
+  playMusic(null);
  }else if(b.phase===1&&b.hp<=2){
   b.phase=2;
   b.attackState='transition';
@@ -422,7 +422,7 @@ function update(){
   cat.y=G-20;cat.on=1;cat.vy=0;fac=1;
   candles=[80,120,160,195,225].filter(t=>cat.x>=t).length;
   if(recov){recov.x=cat.x+13-14;recov.y=cat.y-22+Math.sin(F/8)*1.5}
-  if(cat.x>=260&&walkT>150){candles=5;S='celebrate';celT=0;spawnConfetti();playFinale();recov=null;vib([30,30,60])}
+  if(cat.x>=260&&walkT>150){candles=5;S='celebrate';celT=0;spawnConfetti();playFinale();playMusic('finale');recov=null;vib([30,30,60])}
   return;
  }
  if(S=='celebrate'||S=='letter'){celT++;updateConf();return}
@@ -1198,7 +1198,7 @@ function cmd(raw){
   case 'purr':purr();logCon('*purr*','ok');break;
   case 'back':backTries=0;backCool=0;logCon('back-tries reset (next walk-back will warn again)','ok');break;
   case 'skip':if(S==='walk'){walkT=999;cat.x=260;logCon('skipping walk','ok')}else if(S==='fin'){fn=95;logCon('skipping to walk','ok')}else if(S==='letter'){if(typerState){typerState();typerState=null;logCon('finished typing current page','ok')}else logCon('nothing to skip','dim')}else logCon('not in a cutscene','err');break;
-  case 'win':case 'victory':if(!boss)boss={x:480,y:G-44,w:40,h:44,hp:0,fl:999};boss.hp=0;boss.fl=999;bhd=0;st=3;S='fin';fn=0;cat.y=G-20;cat.vy=0;cat.vx=0;recov={x:boss.x+6,y:boss.y-30,t:0,phase:0};playMusic('finale');logCon('→ finale','ok');break;
+  case 'win':case 'victory':if(!boss)boss={x:480,y:G-44,w:40,h:44,hp:0,fl:999};boss.hp=0;boss.fl=999;bhd=0;st=3;S='fin';fn=0;cat.y=G-20;cat.vy=0;cat.vx=0;recov={x:boss.x+6,y:boss.y-30,t:0,phase:0};playMusic(null);logCon('→ finale','ok');break;
   case 'status':case 'stat':logCon('S='+S+' stage='+st+' lives='+lives+' time='+Math.ceil(time)+' got='+got+' bossHP='+(boss?boss.hp:'-')+' god='+godMode+' backTries='+backTries+' letterP='+letterP+' secrets='+getSecretsFound()+'/'+TOTAL_SECRETS,'dim');break;
   case 'reset':case 'restart':if(typerState){typerState();typerState=null}stopMusic();S='title';conf=[];pt=[];ft=[];recov=null;godMode=false;backTries=0;backCool=0;stageFade=0;letterP=0;document.getElementById('ov').classList.remove('on');logCon('reset','ok');break;
   case 'clear':case 'cls':conLog.innerHTML='';logCon('cleared','dim');break;
