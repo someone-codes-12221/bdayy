@@ -163,22 +163,38 @@ for(const key in SFX_FILES){
  sfxEls[key]=a;
 }
 let sfxUnlocked=false,sfxUnlockPending=false;
-function stopSfx(key){
+const sfxQueue=[];
+let activeSfxKey=null;
+function playNextSfx(){
+ if(muted||sfxUnlockPending||!sfxUnlocked||activeSfxKey)return;
+ const key=sfxQueue.shift();
+ if(!key)return;
  const el=sfxEls[key];
- if(!el)return;
- try{el.pause();el.currentTime=0}catch(e){}
-}
-function playSfx(key){
- if(muted)return;
- const el=sfxEls[key];
- if(!el)return;
- // A successful gremlin stomp takes priority over the lingering damage sound.
- if(key==='gremlinKill')stopSfx('damage');
+ if(!el){playNextSfx();return}
+ activeSfxKey=key;
+ let finished=false;
+ const finish=()=>{
+  if(finished)return;
+  finished=true;
+  el.removeEventListener('ended',finish);
+  el.removeEventListener('error',finish);
+  if(activeSfxKey===key)activeSfxKey=null;
+  try{el.pause();el.currentTime=0}catch(e){}
+  playNextSfx();
+ };
+ el.addEventListener('ended',finish,{once:true});
+ el.addEventListener('error',finish,{once:true});
  try{
   el.pause();el.currentTime=0;el.muted=false;el.volume=SFX_VOLUME[key]??.88;
   const attempt=el.play();
-  if(attempt&&attempt.catch)attempt.catch(()=>{});
- }catch(e){}
+  if(attempt&&attempt.catch)attempt.catch(finish);
+ }catch(e){finish()}
+}
+function playSfx(key){
+ if(muted||!sfxEls[key])return;
+ // Queue effects so one sound never cuts another one off.
+ if(sfxQueue.length<8)sfxQueue.push(key);
+ playNextSfx();
 }
 let currentMusicKey=null;
 const fadeIntervals={};
@@ -217,16 +233,21 @@ function stopMusic(){
 function applyMute(){
  for(const key in audioEls){audioEls[key].muted=muted}
  for(const key in sfxEls){sfxEls[key].muted=muted}
+ if(!muted)playNextSfx();
 }
 function unlockSfxFromGesture(){
  if(sfxUnlocked||sfxUnlockPending)return;
  const items=Object.values(sfxEls);
- if(!items.length){sfxUnlocked=true;return}
+ if(!items.length){sfxUnlocked=true;playNextSfx();return}
  sfxUnlockPending=true;
  let finished=0,succeeded=0;
  const done=()=>{
   finished++;
-  if(finished===items.length){sfxUnlocked=succeeded===items.length;sfxUnlockPending=false}
+  if(finished===items.length){
+   sfxUnlocked=succeeded===items.length;
+   sfxUnlockPending=false;
+   if(sfxUnlocked)playNextSfx();
+  }
  };
  for(const el of items){
   const oldVolume=el.volume;
@@ -235,15 +256,15 @@ function unlockSfxFromGesture(){
   try{attempt=el.play()}catch(e){el.muted=muted;el.volume=oldVolume;done();continue}
   if(attempt&&attempt.then){
    attempt.then(()=>{
-    succeeded++;el.pause();
-    try{el.currentTime=0}catch(e){}
+    succeeded++;
+    try{el.pause();el.currentTime=0}catch(e){}
     el.muted=muted;el.volume=oldVolume;done();
    }).catch(()=>{
     el.muted=muted;el.volume=oldVolume;done();
    });
   }else{
-   succeeded++;el.pause();
-   try{el.currentTime=0}catch(e){}
+   succeeded++;
+   try{el.pause();el.currentTime=0}catch(e){}
    el.muted=muted;el.volume=oldVolume;done();
   }
  }
