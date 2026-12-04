@@ -139,6 +139,9 @@ const SFX_VOLUME={gremlinKill:.88,damage:.1,death:.88};
 let masterGain=null,activeMusic=null,currentMusicKey=null,requestedMusicKey=null,musicRequestId=0,pendingMusic=null,resumePending=false;
 const sfxBuffers={},sfxLoads={},sfxFailed={},musicBuffers={},musicLoads={},pendingSfx=[],fallbackMusicEls={};
 let fallbackMusic=null;
+const musicAudioEls={};
+const musicFadeTimers={};
+let pendingMusicKey=null;
 function ensureAudioContext(){
  try{
   if(AC&&AC.state==='closed'){AC=null;masterGain=null}
@@ -194,63 +197,91 @@ function playSfx(key){
  }
  playSfxBuffer(key);
 }
-function playFallbackMusic(key){
- if(muted||!AUDIO_FILES[key])return;
- try{
-  if(fallbackMusic&&fallbackMusic!==fallbackMusicEls[key]){
-   const old=fallbackMusic;fallbackMusic=null;const v=old.volume,t=performance.now();
-   const id=setInterval(()=>{const p=Math.min(1,(performance.now()-t)/500);old.volume=Math.max(0,v*(1-p));if(p>=1){clearInterval(id);old.pause();old.currentTime=0}},25);
-  }
-  let audio=fallbackMusicEls[key];
-  if(!audio){audio=new Audio(encodeURI(AUDIO_FILES[key]));audio.loop=key!=='finale';audio.preload='auto';fallbackMusicEls[key]=audio}
-  audio.muted=muted;audio.volume=0;const p=audio.play();if(p&&p.catch)p.catch(e=>console.warn('Fallback music failed:',key,e));
-  const t=performance.now(),id=setInterval(()=>{const x=Math.min(1,(performance.now()-t)/600);audio.volume=muted?0:MUSIC_VOL*x;if(x>=1)clearInterval(id)},25);
-  fallbackMusic=audio;
- }catch(e){console.warn('Fallback music failed:',key,e)}
+function fadeMusicElement(audio,target,duration,onDone){
+ const key=audio.dataset.musicKey||'music';
+ if(musicFadeTimers[key]){clearInterval(musicFadeTimers[key]);delete musicFadeTimers[key]}
+ const from=audio.volume,started=performance.now();
+ const timer=setInterval(()=>{
+  const p=Math.min(1,(performance.now()-started)/duration);
+  audio.volume=Math.max(0,Math.min(1,from+(target-from)*p));
+  if(p>=1){clearInterval(timer);delete musicFadeTimers[key];if(onDone)onDone()}
+ },25);
+ musicFadeTimers[key]=timer;
 }
 function startRequestedMusic(){
- const ctx=ensureAudioContext();if(!ctx||ctx.state!=='running'||!pendingMusic||muted)return;
- const req=pendingMusic;if(req.key!==requestedMusicKey||req.id!==musicRequestId)return;
- if(activeMusic&&activeMusic.key===req.key){pendingMusic=null;return}
+ if(muted||!pendingMusicKey)return;
+ const key=pendingMusicKey;
+ const audio=musicAudioEls[key];
+ if(!audio)return;
+ if(currentMusicKey!==key||requestedMusicKey!==key)return;
+ // Called directly by playMusic during a user action, or by the next user gesture.
  try{
-  const now=ctx.currentTime,source=ctx.createBufferSource(),gain=ctx.createGain();
-  source.buffer=req.buffer;source.loop=req.key!=='finale';gain.gain.setValueAtTime(0,now);
-  source.connect(gain);gain.connect(masterGain);
-  const previous=activeMusic;
-  source.onended=()=>{try{source.disconnect();gain.disconnect()}catch(e){}if(activeMusic&&activeMusic.source===source){activeMusic=null;if(req.key==='finale')currentMusicKey=null}};
-  source.start(0);gain.gain.linearRampToValueAtTime(MUSIC_VOL,now+.6);
-  activeMusic={key:req.key,source,gain};pendingMusic=null;
-  if(previous){previous.gain.gain.cancelScheduledValues(now);previous.gain.gain.setValueAtTime(previous.gain.gain.value,now);previous.gain.gain.linearRampToValueAtTime(0,now+.6);try{previous.source.stop(now+.62)}catch(e){}}
- }catch(error){console.warn('Music playback failed:',req.key,error)}
+  audio.muted=false;
+  const attempt=audio.play();
+  if(attempt&&attempt.then){
+   attempt.then(()=>{
+    if(pendingMusicKey===key)pendingMusicKey=null;
+    fadeMusicElement(audio,MUSIC_VOL,450);
+   }).catch(error=>{
+    pendingMusicKey=key;
+    console.warn('Music playback waiting for a user gesture:',key,error);
+   });
+  }else{
+   pendingMusicKey=null;
+   fadeMusicElement(audio,MUSIC_VOL,450);
+  }
+ }catch(error){
+  pendingMusicKey=key;
+  console.warn('Music playback waiting for a user gesture:',key,error);
+ }
 }
 function playMusic(key){
  if(!key){stopMusic();return}
  if(!AUDIO_FILES[key])return;
- if(requestedMusicKey===key&&(activeMusic?.key===key||pendingMusic?.key===key||musicLoads[key]))return;
- requestedMusicKey=key;currentMusicKey=key;const id=++musicRequestId;
- const ctx=ensureAudioContext();if(!ctx){playFallbackMusic(key);return}
- loadMusicBuffer(key).then(buffer=>{
-  if(id!==musicRequestId||requestedMusicKey!==key)return;
-  if(!buffer){playFallbackMusic(key);return}
-  pendingMusic={key,buffer,id};startRequestedMusic();
- });
+ if(currentMusicKey===key&&musicAudioEls[key]&&!musicAudioEls[key].paused)return;
+ requestedMusicKey=key;
+ currentMusicKey=key;
+ pendingMusicKey=key;
+ let next=musicAudioEls[key];
+ if(!next){
+  next=new Audio(encodeURI(AUDIO_FILES[key]));
+  next.preload='auto';
+  next.loop=key!=='finale';
+  next.volume=0;
+  next.dataset.musicKey=key;
+  musicAudioEls[key]=next;
+ }
+ // Start the new track immediately; this call can be inside the user's Start click.
+ startRequestedMusic();
+ for(const oldKey in musicAudioEls){
+  if(oldKey===key)continue;
+  const old=musicAudioEls[oldKey];
+  if(!old.paused)fadeMusicElement(old,0,450,()=>{old.pause();try{old.currentTime=0}catch(e){}});
+ }
 }
 function stopMusic(){
- requestedMusicKey=null;currentMusicKey=null;musicRequestId++;pendingMusic=null;
- if(activeMusic){const old=activeMusic;activeMusic=null;try{const ctx=ensureAudioContext(),now=ctx.currentTime;old.gain.gain.cancelScheduledValues(now);old.gain.gain.setValueAtTime(old.gain.gain.value,now);old.gain.gain.linearRampToValueAtTime(0,now+.6);old.source.stop(now+.62)}catch(e){}}
- if(fallbackMusic){const old=fallbackMusic;fallbackMusic=null;const v=old.volume,t=performance.now(),id=setInterval(()=>{const p=Math.min(1,(performance.now()-t)/500);old.volume=Math.max(0,v*(1-p));if(p>=1){clearInterval(id);old.pause();old.currentTime=0}},25)}
+ requestedMusicKey=null;
+ currentMusicKey=null;
+ pendingMusicKey=null;
+ for(const key in musicAudioEls){
+  const audio=musicAudioEls[key];
+  if(!audio.paused)fadeMusicElement(audio,0,400,()=>{audio.pause();try{audio.currentTime=0}catch(e){}});
+ }
 }
 function applyMute(){
  const ctx=ensureAudioContext();if(masterGain&&ctx){const now=ctx.currentTime;masterGain.gain.cancelScheduledValues(now);masterGain.gain.setTargetAtTime(muted?0:1,now,.015)}
  for(const key in fallbackMusicEls)fallbackMusicEls[key].muted=muted;
+ for(const key in musicAudioEls)musicAudioEls[key].muted=muted;
  if(!muted){flushPendingSfx();startRequestedMusic()}
 }
 function unlockAudioFromGesture(){
+ // HTMLAudio music is retried directly within this trusted user gesture.
+ startRequestedMusic();
  const ctx=ensureAudioContext();if(!ctx)return;
- if(ctx.state==='running'){flushPendingSfx();startRequestedMusic();return}
+ if(ctx.state==='running'){flushPendingSfx();return}
  if(resumePending)return;resumePending=true;let attempt;
  try{attempt=ctx.resume()}catch(error){resumePending=false;console.warn('Audio resume failed:',error);return}
- Promise.resolve(attempt).then(()=>{if(ctx.state==='running'){flushPendingSfx();startRequestedMusic()}}).catch(error=>console.warn('Audio resume failed:',error)).finally(()=>{resumePending=false});
+ Promise.resolve(attempt).then(()=>{if(ctx.state==='running')flushPendingSfx()}).catch(error=>console.warn('Audio resume failed:',error)).finally(()=>{resumePending=false});
 }
 function retryMusicIfPaused(){unlockAudioFromGesture()}
 function music(){playMusic(st===1?'stage1':st===2?'stage2':'boss')}
