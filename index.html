@@ -131,157 +131,136 @@ function updateSecretLines(){
 }
 function vib(p){try{if(navigator.vibrate)navigator.vibrate(p)}catch(e){}}
 
-/* ===== MUSIC SYSTEM ===== */
+/* ===== UNIFIED WEB AUDIO ENGINE ===== */
 const MUSIC_VOL=0.45;
-const AUDIO_FILES={
- stage1:encodeURI('stage 1.wav'),
- stage2:encodeURI('stage 2.wav'),
- boss:encodeURI('boss fight.wav'),
- secret:encodeURI('secret room.wav'),
- finale:encodeURI('music.mp3')
-};
-const audioEls={};
-for(const key in AUDIO_FILES){
- const url=AUDIO_FILES[key];
- if(!url)continue;
- const a=new Audio(url);
- a.loop=key!=='finale';a.preload='auto';a.volume=0;a.muted=muted;
- audioEls[key]=a;
-}
-
-// Short one-shot effects. These files live beside index.html in the repository root.
-const SFX_FILES={
- gremlinKill:encodeURI('miau.mp3'),
- damage:encodeURI('ouch.mp3'),
- death:encodeURI('death.mp3')
-};
+const AUDIO_FILES={stage1:'stage 1.wav',stage2:'stage 2.wav',boss:'boss fight.wav',secret:'secret room.wav',finale:'music.mp3'};
+const SFX_FILES={gremlinKill:'miau.mp3',damage:'ouch.mp3',death:'death.mp3'};
 const SFX_VOLUME={gremlinKill:.88,damage:.1,death:.88};
-const sfxEls={};
-for(const key in SFX_FILES){
- const a=new Audio(SFX_FILES[key]);
- a.loop=false;a.preload='auto';a.volume=SFX_VOLUME[key]??.88;a.muted=muted;
- sfxEls[key]=a;
-}
-let sfxUnlocked=false,sfxUnlockPending=false;
-function playSfx(key){
- if(muted)return;
- const el=sfxEls[key];
- if(!el)return;
- // Never restart an effect that is already playing; let the current clip finish.
- if(!el.paused)return;
+let masterGain=null,activeMusic=null,currentMusicKey=null,requestedMusicKey=null,musicRequestId=0,pendingMusic=null,resumePending=false;
+const sfxBuffers={},sfxLoads={},sfxFailed={},musicBuffers={},musicLoads={},pendingSfx=[],fallbackMusicEls={};
+let fallbackMusic=null;
+function ensureAudioContext(){
  try{
-  el.currentTime=0;
-  el.muted=false;
-  el.volume=SFX_VOLUME[key]??.88;
-  const attempt=el.play();
-  if(attempt&&attempt.catch)attempt.catch(()=>{});
- }catch(e){}
+  if(AC&&AC.state==='closed'){AC=null;masterGain=null}
+  if(!AC){const Context=window.AudioContext||window.webkitAudioContext;if(!Context)return null;AC=new Context()}
+  if(!masterGain){masterGain=AC.createGain();masterGain.gain.value=muted?0:1;masterGain.connect(AC.destination)}
+  return AC;
+ }catch(e){return null}
 }
-let currentMusicKey=null;
-const fadeIntervals={};
-function fadeTo(el,targetVol,duration,onDone){
- const k=el.id||(el.id='a'+Math.random());
- if(fadeIntervals[k]){clearInterval(fadeIntervals[k]);delete fadeIntervals[k]}
- const start=el.volume,t0=performance.now();
- fadeIntervals[k]=setInterval(()=>{
-  const p=Math.min(1,(performance.now()-t0)/duration);
-  el.volume=Math.max(0,Math.min(1,start+(targetVol-start)*p));
-  if(p>=1){clearInterval(fadeIntervals[k]);delete fadeIntervals[k];if(onDone)onDone()}
- },30);
+function loadDecodedBuffer(url){
+ const ctx=ensureAudioContext();if(!ctx)return Promise.reject(new Error('Web Audio unavailable'));
+ return fetch(encodeURI(url),{cache:'force-cache'}).then(r=>{if(!r.ok)throw new Error('Audio request failed: '+url+' ('+r.status+')');return r.arrayBuffer()}).then(bytes=>ctx.decodeAudioData(bytes));
+}
+function loadSfxBuffer(key){
+ if(sfxBuffers[key])return Promise.resolve(sfxBuffers[key]);
+ if(sfxLoads[key])return sfxLoads[key];
+ sfxLoads[key]=loadDecodedBuffer(SFX_FILES[key]).then(buffer=>{sfxBuffers[key]=buffer;flushPendingSfx();return buffer}).catch(error=>{sfxFailed[key]=true;console.warn('SFX load failed; using fallback:',key,error);flushPendingSfx();return null});
+ return sfxLoads[key];
+}
+function loadMusicBuffer(key){
+ if(musicBuffers[key])return Promise.resolve(musicBuffers[key]);
+ if(musicLoads[key])return musicLoads[key];
+ musicLoads[key]=loadDecodedBuffer(AUDIO_FILES[key]).then(buffer=>(musicBuffers[key]=buffer)).catch(error=>{console.warn('Music load failed; using fallback:',key,error);return null});
+ return musicLoads[key];
+}
+function playFallbackSfx(key){
+ if(muted)return;
+ try{const audio=new Audio(encodeURI(SFX_FILES[key]));audio.preload='auto';audio.volume=SFX_VOLUME[key]??.88;audio.muted=muted;const p=audio.play();if(p&&p.catch)p.catch(e=>console.warn('Fallback SFX failed:',key,e))}
+ catch(e){console.warn('Fallback SFX failed:',key,e)}
+}
+function playSfxBuffer(key){
+ const ctx=ensureAudioContext(),buffer=sfxBuffers[key];
+ if(!ctx||ctx.state!=='running'||!buffer||muted)return false;
+ try{
+  const source=ctx.createBufferSource(),gain=ctx.createGain();
+  source.buffer=buffer;gain.gain.value=SFX_VOLUME[key]??.88;
+  source.connect(gain);gain.connect(masterGain);
+  source.onended=()=>{try{source.disconnect();gain.disconnect()}catch(e){}};
+  source.start(0);return true;
+ }catch(error){console.warn('SFX playback failed:',key,error);return false}
+}
+function flushPendingSfx(){
+ const ctx=ensureAudioContext();if(!ctx||ctx.state!=='running'||!pendingSfx.length)return;
+ const queue=pendingSfx.splice(0);
+ for(const key of queue){if(muted)continue;if(sfxBuffers[key])playSfxBuffer(key);else if(sfxFailed[key])playFallbackSfx(key);else pendingSfx.push(key)}
+}
+function playSfx(key){
+ if(muted||!SFX_FILES[key])return;
+ const ctx=ensureAudioContext();
+ if(!ctx){playFallbackSfx(key);return}
+ if(ctx.state!=='running'||!sfxBuffers[key]){
+  if(pendingSfx.length<24)pendingSfx.push(key);
+  loadSfxBuffer(key);return;
+ }
+ playSfxBuffer(key);
+}
+function playFallbackMusic(key){
+ if(muted||!AUDIO_FILES[key])return;
+ try{
+  if(fallbackMusic&&fallbackMusic!==fallbackMusicEls[key]){
+   const old=fallbackMusic;fallbackMusic=null;const v=old.volume,t=performance.now();
+   const id=setInterval(()=>{const p=Math.min(1,(performance.now()-t)/500);old.volume=Math.max(0,v*(1-p));if(p>=1){clearInterval(id);old.pause();old.currentTime=0}},25);
+  }
+  let audio=fallbackMusicEls[key];
+  if(!audio){audio=new Audio(encodeURI(AUDIO_FILES[key]));audio.loop=key!=='finale';audio.preload='auto';fallbackMusicEls[key]=audio}
+  audio.muted=muted;audio.volume=0;const p=audio.play();if(p&&p.catch)p.catch(e=>console.warn('Fallback music failed:',key,e));
+  const t=performance.now(),id=setInterval(()=>{const x=Math.min(1,(performance.now()-t)/600);audio.volume=muted?0:MUSIC_VOL*x;if(x>=1)clearInterval(id)},25);
+  fallbackMusic=audio;
+ }catch(e){console.warn('Fallback music failed:',key,e)}
+}
+function startRequestedMusic(){
+ const ctx=ensureAudioContext();if(!ctx||ctx.state!=='running'||!pendingMusic||muted)return;
+ const req=pendingMusic;if(req.key!==requestedMusicKey||req.id!==musicRequestId)return;
+ if(activeMusic&&activeMusic.key===req.key){pendingMusic=null;return}
+ try{
+  const now=ctx.currentTime,source=ctx.createBufferSource(),gain=ctx.createGain();
+  source.buffer=req.buffer;source.loop=req.key!=='finale';gain.gain.setValueAtTime(0,now);
+  source.connect(gain);gain.connect(masterGain);
+  const previous=activeMusic;
+  source.onended=()=>{try{source.disconnect();gain.disconnect()}catch(e){}if(activeMusic&&activeMusic.source===source){activeMusic=null;if(req.key==='finale')currentMusicKey=null}};
+  source.start(0);gain.gain.linearRampToValueAtTime(MUSIC_VOL,now+.6);
+  activeMusic={key:req.key,source,gain};pendingMusic=null;
+  if(previous){previous.gain.gain.cancelScheduledValues(now);previous.gain.gain.setValueAtTime(previous.gain.gain.value,now);previous.gain.gain.linearRampToValueAtTime(0,now+.6);try{previous.source.stop(now+.62)}catch(e){}}
+ }catch(error){console.warn('Music playback failed:',req.key,error)}
 }
 function playMusic(key){
- if(key===currentMusicKey)return;
- const oldKey=currentMusicKey;
- currentMusicKey=key;
- if(oldKey&&audioEls[oldKey]){
-  const old=audioEls[oldKey];
-  fadeTo(old,0,600,()=>{try{old.pause();old.currentTime=0}catch(e){}});
- }
- if(!key)return;
- const el=audioEls[key];
- if(!el)return;
- el.muted=muted;
- try{el.play().catch(()=>{})}catch(e){}
- fadeTo(el,MUSIC_VOL,600);
+ if(!key){stopMusic();return}
+ if(!AUDIO_FILES[key])return;
+ if(requestedMusicKey===key&&(activeMusic?.key===key||pendingMusic?.key===key||musicLoads[key]))return;
+ requestedMusicKey=key;currentMusicKey=key;const id=++musicRequestId;
+ const ctx=ensureAudioContext();if(!ctx){playFallbackMusic(key);return}
+ loadMusicBuffer(key).then(buffer=>{
+  if(id!==musicRequestId||requestedMusicKey!==key)return;
+  if(!buffer){playFallbackMusic(key);return}
+  pendingMusic={key,buffer,id};startRequestedMusic();
+ });
 }
 function stopMusic(){
- if(currentMusicKey&&audioEls[currentMusicKey]){
-  const el=audioEls[currentMusicKey];
-  fadeTo(el,0,600,()=>{try{el.pause();el.currentTime=0}catch(e){}});
- }
- currentMusicKey=null;
+ requestedMusicKey=null;currentMusicKey=null;musicRequestId++;pendingMusic=null;
+ if(activeMusic){const old=activeMusic;activeMusic=null;try{const ctx=ensureAudioContext(),now=ctx.currentTime;old.gain.gain.cancelScheduledValues(now);old.gain.gain.setValueAtTime(old.gain.gain.value,now);old.gain.gain.linearRampToValueAtTime(0,now+.6);old.source.stop(now+.62)}catch(e){}}
+ if(fallbackMusic){const old=fallbackMusic;fallbackMusic=null;const v=old.volume,t=performance.now(),id=setInterval(()=>{const p=Math.min(1,(performance.now()-t)/500);old.volume=Math.max(0,v*(1-p));if(p>=1){clearInterval(id);old.pause();old.currentTime=0}},25)}
 }
 function applyMute(){
- for(const key in audioEls){audioEls[key].muted=muted}
- for(const key in sfxEls){sfxEls[key].muted=muted}
+ const ctx=ensureAudioContext();if(masterGain&&ctx){const now=ctx.currentTime;masterGain.gain.cancelScheduledValues(now);masterGain.gain.setTargetAtTime(muted?0:1,now,.015)}
+ for(const key in fallbackMusicEls)fallbackMusicEls[key].muted=muted;
+ if(!muted){flushPendingSfx();startRequestedMusic()}
 }
-function unlockSfxFromGesture(){
- if(sfxUnlocked||sfxUnlockPending)return;
- const items=Object.values(sfxEls);
- if(!items.length){sfxUnlocked=true;return}
- sfxUnlockPending=true;
- let finished=0,succeeded=0;
- const done=()=>{
-  finished++;
-  if(finished===items.length){sfxUnlocked=succeeded===items.length;sfxUnlockPending=false}
- };
- for(const el of items){
-  const oldVolume=el.volume;
-  el.muted=true;el.volume=0;
-  let attempt;
-  try{attempt=el.play()}catch(e){el.muted=muted;el.volume=oldVolume;done();continue}
-  if(attempt&&attempt.then){
-   attempt.then(()=>{
-    succeeded++;el.pause();
-    try{el.currentTime=0}catch(e){}
-    el.muted=muted;el.volume=oldVolume;done();
-   }).catch(()=>{
-    el.muted=muted;el.volume=oldVolume;done();
-   });
-  }else{
-   succeeded++;el.pause();
-   try{el.currentTime=0}catch(e){}
-   el.muted=muted;el.volume=oldVolume;done();
-  }
- }
+function unlockAudioFromGesture(){
+ const ctx=ensureAudioContext();if(!ctx)return;
+ if(ctx.state==='running'){flushPendingSfx();startRequestedMusic();return}
+ if(resumePending)return;resumePending=true;let attempt;
+ try{attempt=ctx.resume()}catch(error){resumePending=false;console.warn('Audio resume failed:',error);return}
+ Promise.resolve(attempt).then(()=>{if(ctx.state==='running'){flushPendingSfx();startRequestedMusic()}}).catch(error=>console.warn('Audio resume failed:',error)).finally(()=>{resumePending=false});
 }
-let mediaPlaybackUnlocked=false,mediaUnlockPending=false;
-function unlockMusicFromGesture(){
- if(mediaPlaybackUnlocked||mediaUnlockPending)return;
- const el=audioEls.finale;
- if(!el)return;
- mediaUnlockPending=true;
- const wasMuted=el.muted,wasVolume=el.volume;
- el.muted=true;el.volume=0;
- let attempt;
- try{attempt=el.play()}catch(e){mediaUnlockPending=false;el.muted=muted;el.volume=wasVolume;return}
- if(attempt&&attempt.then){
-  attempt.then(()=>{
-   mediaPlaybackUnlocked=true;
-   if(currentMusicKey!=='finale'){el.pause();try{el.currentTime=0}catch(e){}}
-   el.muted=muted;
-   el.volume=currentMusicKey==='finale'?MUSIC_VOL:0;
-   mediaUnlockPending=false;
-   if(currentMusicKey==='finale'&&el.paused)retryMusicIfPaused();
-  }).catch(()=>{
-   el.muted=muted;el.volume=wasVolume;mediaUnlockPending=false;
-  });
- }else{
-  mediaPlaybackUnlocked=true;el.pause();el.muted=muted;el.volume=wasVolume;mediaUnlockPending=false;
- }
-}
-function retryMusicIfPaused(){
- if(!muted&&currentMusicKey&&audioEls[currentMusicKey]&&audioEls[currentMusicKey].paused){
-  const el=audioEls[currentMusicKey];
-  el.muted=false;
-  el.play().then(()=>{fadeTo(el,MUSIC_VOL,350)}).catch(()=>{});
- }
-}
-document.addEventListener('pointerdown',()=>{unlockSfxFromGesture();unlockMusicFromGesture();retryMusicIfPaused()},{capture:true,passive:true});
-document.addEventListener('touchstart',()=>{unlockSfxFromGesture();unlockMusicFromGesture();retryMusicIfPaused()},{capture:true,passive:true});
-document.addEventListener('click',()=>{unlockSfxFromGesture();unlockMusicFromGesture();retryMusicIfPaused()},{capture:true});
-document.addEventListener('keydown',()=>{unlockSfxFromGesture();unlockMusicFromGesture();retryMusicIfPaused()},{capture:true});
-/* ===== END MUSIC SYSTEM ===== */
+function retryMusicIfPaused(){unlockAudioFromGesture()}
+function music(){playMusic(st===1?'stage1':st===2?'stage2':'boss')}
+document.addEventListener('pointerdown',unlockAudioFromGesture,{capture:true,passive:true});
+document.addEventListener('touchstart',unlockAudioFromGesture,{capture:true,passive:true});
+document.addEventListener('click',unlockAudioFromGesture,{capture:true});
+document.addEventListener('keydown',unlockAudioFromGesture,{capture:true});
+const initialAudioContext=ensureAudioContext();
+if(initialAudioContext)Object.keys(SFX_FILES).forEach(loadSfxBuffer);
+/* ===== END UNIFIED WEB AUDIO ENGINE ===== */
 
 const L=[
 {w:1900,P:[[200,235,90],[340,190,90],[500,235,100],[700,200,90],[860,150,100],[1050,220,110],[1250,180,90],[1400,230,100],[1580,190,90]],
@@ -307,8 +286,8 @@ const INTRO=[
 ];
 
 function say(m){msg=m;mt=230}
-function beep(f,d=.08,v=.04){if(muted)return;try{AC=AC||new AudioContext();const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.stop(AC.currentTime+d)}catch(e){}}
-function meow(){if(muted)return;try{AC=AC||new AudioContext();const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type='triangle';o.frequency.setValueAtTime(600,t);o.frequency.exponentialRampToValueAtTime(950,t+.08);o.frequency.exponentialRampToValueAtTime(500,t+.28);g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g);g.connect(AC.destination);o.start();o.stop(t+.3)}catch(e){}if(Math.random()<.4)ftx(pick(['mrrp!','meow!','mrow~','nyaa!']),cat.x,cat.y-8,'#fff')}
+function beep(f,d=.08,v=.04){if(muted)return;try{AC=ensureAudioContext();if(!AC||AC.state!=='running')return;const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.stop(AC.currentTime+d)}catch(e){}}
+function meow(){if(muted)return;try{AC=ensureAudioContext();if(!AC||AC.state!=='running')return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type='triangle';o.frequency.setValueAtTime(600,t);o.frequency.exponentialRampToValueAtTime(950,t+.08);o.frequency.exponentialRampToValueAtTime(500,t+.28);g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g);g.connect(AC.destination);o.start();o.stop(t+.3)}catch(e){}if(Math.random()<.4)ftx(pick(['mrrp!','meow!','mrow~','nyaa!']),cat.x,cat.y-8,'#fff')}
 function purr(){triggerCatPet(cat.x+13,cat.y+8,true)}
 function playFinale(){[523,659,784,1047,880,1047,1319,1568].forEach((f,i)=>setTimeout(()=>beep(f,.4,.05),i*190))}
 function R(x,y,w,h,c){X.fillStyle=c;X.fillRect(Math.round(x),Math.round(y),w,h)}
