@@ -236,12 +236,22 @@ function applyMute(){
  if(!muted){flushPendingSfx();startRequestedMusic()}
 }
 function unlockAudioFromGesture(){
+ const ctx=ensureAudioContext();
+ // Resume Web Audio immediately inside the trusted user gesture, before starting native music.
+ if(ctx&&ctx.state!=='running'&&!resumePending){
+  resumePending=true;
+  let attempt;
+  try{attempt=ctx.resume()}
+  catch(error){resumePending=false;console.warn('Audio resume failed:',error)}
+  if(attempt!==undefined){
+   Promise.resolve(attempt)
+    .then(()=>{if(ctx.state==='running')flushPendingSfx()})
+    .catch(error=>console.warn('Audio resume failed:',error))
+    .finally(()=>{resumePending=false;if(ctx.state==='running')flushPendingSfx()});
+  }
+ }
  startRequestedMusic();
- const ctx=ensureAudioContext();if(!ctx)return;
- if(ctx.state==='running'){flushPendingSfx();return}
- if(resumePending)return;resumePending=true;let attempt;
- try{attempt=ctx.resume()}catch(error){resumePending=false;console.warn('Audio resume failed:',error);return}
- Promise.resolve(attempt).then(()=>{if(ctx.state==='running')flushPendingSfx()}).catch(error=>console.warn('Audio resume failed:',error)).finally(()=>{resumePending=false});
+ if(ctx&&ctx.state==='running')flushPendingSfx();
 }
 function retryMusicIfPaused(){unlockAudioFromGesture()}
 function music(){playMusic(st===1?'stage1':st===2?'stage2':'boss')}
