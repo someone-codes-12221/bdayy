@@ -99,6 +99,7 @@ html,body{overscroll-behavior:none}#wrap,#pad{touch-action:none}
 const cv=document.getElementById('g'),X=cv.getContext('2d');let W=640;const H=360,G=300;let mapScale=1;
 const TOTAL_SECRETS=1;
 let S='title',st=1,lives=3,time=90,t0=90,F=0,inv=0,msg='',mt=0,muted=false,AC,got=0,shake=0,cx=0,LW=640,mi=0,mon=false;
+let stageHitCount=0;
 let godMode=false,conOpen=false;
 let cat={x:290,y:G-20,vy:0,on:1,vx:0,coyote:0,jbuf:0,jHeld:false,landSquash:0};
 let P=[],GF=[],FS=[],E=[],shots=[],boss,goal,conf=[];const k={l:0,r:0,j:0};
@@ -151,19 +152,27 @@ const SFX_FILES={
  damage:encodeURI('ouch.mp3'),
  death:encodeURI('death.mp3')
 };
+const SFX_VOLUME={gremlinKill:.88,damage:.68,death:.88};
 const sfxEls={};
 for(const key in SFX_FILES){
  const a=new Audio(SFX_FILES[key]);
- a.loop=false;a.preload='auto';a.volume=.88;a.muted=muted;
+ a.loop=false;a.preload='auto';a.volume=SFX_VOLUME[key]??.88;a.muted=muted;
  sfxEls[key]=a;
 }
 let sfxUnlocked=false,sfxUnlockPending=false;
+function stopSfx(key){
+ const el=sfxEls[key];
+ if(!el)return;
+ try{el.pause();el.currentTime=0}catch(e){}
+}
 function playSfx(key){
  if(muted)return;
  const el=sfxEls[key];
  if(!el)return;
+ // A successful gremlin stomp takes priority over the lingering damage sound.
+ if(key==='gremlinKill')stopSfx('damage');
  try{
-  el.pause();el.currentTime=0;el.muted=false;el.volume=.88;
+  el.pause();el.currentTime=0;el.muted=false;el.volume=SFX_VOLUME[key]??.88;
   const attempt=el.play();
   if(attempt&&attempt.catch)attempt.catch(()=>{});
  }catch(e){}
@@ -306,7 +315,7 @@ function R(x,y,w,h,c){X.fillStyle=c;X.fillRect(Math.round(x),Math.round(y),w,h)}
 function T(s,x,y,sz,c,al){X.font=sz+'px "Press Start 2P",monospace';X.textAlign=al||'center';X.fillStyle=c;X.fillText(s,x,y)}
 
 function startStage(n){
- st=n;mi=0;const d=L[n-1],sx=mapScale;LW=d.w*sx;
+ st=n;stageHitCount=0;mi=0;const d=L[n-1],sx=mapScale;LW=d.w*sx;
  P=d.P.map(p=>({x:p[0]*sx,y:p[1],w:p[2]}));
  GF=d.A.map(a=>({x:a[0]*sx,y:a[1],w:14,h:14}));
  FS=d.F.map(a=>({x:a[0]*sx,y:a[1],w:18,h:10}));
@@ -327,7 +336,7 @@ function spawnConfetti(){conf=[];for(let i=0;i<(rm?40:160);i++)conf.push({x:Math
 function updateConf(){conf.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.08;if(p.y>H){p.y=-10;p.vy=1}})}
 function newGame(){time=90;got=0;si=0;conf=[];pt=[];ft=[];shots=[];recov=null;document.getElementById('ov').classList.remove('on');startStage(1);stageFade=30;music()}
 function fail(m){time=t0;startStage(st);say(m)}
-function hit(t){if(godMode)return;if(inv>0)return;playSfx('damage');catPersonality.damageFrames=90;catPersonality.idleName='';catPersonality.sitting=false;lives--;inv=90;if(!rm)shake=12;burst(cat.x+13,cat.y+10,'#ff4d4d',14);cat.vy=-6;beep(120,.2,.07);vib(60);const hm=pick(hurt[t]||hurt.g);if(lives<=0){playSfx('death');vib([80,40,120]);fail(hm+' Out of lives!')}else say(hm)}
+function hit(t){if(godMode)return;if(inv>0)return;stageHitCount++;const fatal=stageHitCount>=3||lives<=1;if(fatal)playSfx('death');else playSfx('damage');catPersonality.damageFrames=90;catPersonality.idleName='';catPersonality.sitting=false;lives--;inv=90;if(!rm)shake=12;burst(cat.x+13,cat.y+10,'#ff4d4d',14);cat.vy=-6;beep(120,.2,.07);vib(60);const hm=pick(hurt[t]||hurt.g);if(fatal){vib([80,40,120]);fail(hm+' Out of lives!')}else say(hm)}
 function ov(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
 
 function bossStartAttack(b){
